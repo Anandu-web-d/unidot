@@ -4,6 +4,11 @@ const cors = require('cors');
 const path = require('path');
 const connectDB = require('./config/database');
 
+const helmet = require('helmet');
+const morgan = require('morgan');
+const hpp = require('hpp');
+const rateLimit = require('express-rate-limit');
+
 // Load env vars
 dotenv.config();
 
@@ -14,13 +19,41 @@ connectDB().catch(err => {
 
 const app = express();
 
+// Security Middleware
+app.use(helmet()); // Security headers
+app.use(hpp()); // Prevent HTTP parameter pollution
+
+// Logging
+if (process.env.NODE_ENV === 'development') {
+  app.use(morgan('dev'));
+} else {
+  app.use(morgan('combined'));
+}
+
+// Rate Limiting
+const apiLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  max: 100, // Limit each IP to 100 requests per windowMs
+  message: {
+    success: false,
+    message: 'Too many requests from this IP, please try again after 15 minutes',
+  },
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
 // Middleware
 app.use(cors());
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
+// Apply rate limiter to AI and Upload routes
+app.use('/api/ai', apiLimiter);
+app.use('/api/documents/upload', apiLimiter);
+
 // Serve uploaded files
 app.use('/uploads', express.static(path.join(__dirname, '../uploads')));
+
 
 // Routes
 app.use('/api/auth', require('./routes/authRoutes'));
@@ -28,6 +61,8 @@ app.use('/api/documents', require('./routes/documentRoutes'));
 app.use('/api/authors', require('./routes/authorRoutes'));
 app.use('/api/ai', require('./routes/aiRoutes'));
 app.use('/api/verification', require('./routes/verificationRoutes'));
+app.use('/api/author-applications', require('./routes/authorApplicationRoutes'));
+
 
 // Health check
 app.get('/api/health', (req, res) => {

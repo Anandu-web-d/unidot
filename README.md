@@ -4,13 +4,13 @@ An advanced digital library platform enhanced with Artificial Intelligence to su
 
 ## 🎯 Features
 
-- **Smart Semantic Search**: NLP-based search that understands meaning, not just keywords
-- **AI Research Assistant**: Chat-based AI assistant for academic queries
-- **Document Summarization**: Automatic AI-powered document summaries
-- **Personalized Recommendations**: Content-based filtering and user behavior analysis
-- **Citation Generator**: Generate citations in APA, MLA, and Chicago formats
-- **Role-Based Access**: Student, Researcher, and Admin roles
-- **PDF Management**: Upload, store, and manage academic documents
+- **Smart Semantic Search**: NLP-based search with Grok AI embeddings and FAISS vector persistence
+- **AI Research Assistant**: RAG-enabled chatbot (Grok-Beta) for deep academic queries
+- **Smart PDF Previews**: Automatic AI extraction of Abstracts and Introductions
+- **Persistent Memory**: Vector embeddings stored locally for high-speed retrieval
+- **Response Caching**: Ultra-fast AI response times via `diskcache` layer
+- **Citation Generator**: Instant APA, MLA, and Chicago citation formatting
+- **Role-Based Access**: Specialized views for Students, Researchers, and Admins
 
 ## 🏗️ Architecture
 
@@ -142,7 +142,8 @@ AI_SERVICE_URL=http://localhost:8000
 ### AI Services (.env)
 ```env
 MONGODB_URI=mongodb://localhost:27017/intellib
-OPENAI_API_KEY=your_openai_api_key_here
+XAI_API_KEY=your_xai_grok_key_here
+XAI_MODEL=grok-beta
 PORT=8000
 ```
 
@@ -201,11 +202,12 @@ PORT=8000
 - Summarization engine
 - Recommendation logic
 
-### Phase 4: Optimization & Research Features (In Progress)
-- Analytics dashboard
-- Advanced citation generator
-- Performance tuning
-- Deployment
+### Phase 4: Production Hardening ✅
+- Grok AI (xAI) Migration
+- Response Caching (diskcache)
+- FAISS Index Persistence
+- Document Download Security
+- Advanced AI Setup Documentation
 
 ## 🛠️ Technology Stack
 
@@ -222,11 +224,12 @@ PORT=8000
 - JWT Authentication
 
 ### AI/ML
-- Python
-- FastAPI
+- Python (FastAPI)
+- Grok AI (xAI) / OpenAI Client
 - Sentence-BERT (all-MiniLM-L6-v2)
 - FAISS (Vector DB)
-- OpenAI API (optional)
+- diskcache (Performance)
+- tenacity (Reliability)
 
 ## 📝 Notes
 

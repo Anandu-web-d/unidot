@@ -32,7 +32,7 @@ if not exist "venv" (
 
 call venv\Scripts\activate.bat
 pip install -r requirements.txt >nul 2>&1
-start "IntelliLib AI Service" cmd /k "python app.py"
+start "IntelliLib AI Service" cmd /k "cd"
 cd ..
 
 echo.

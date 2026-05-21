@@ -3,6 +3,12 @@ import { Link } from 'react-router-dom';
 import axios from 'axios';
 import toast from 'react-hot-toast';
 
+const SORT_OPTIONS = [
+  { value: 'citationCount', label: 'Most Citations' },
+  { value: 'hIndex', label: 'Highest H-index' },
+  { value: 'name', label: 'Name (A-Z)' },
+];
+
 const Authors = () => {
   const [authors, setAuthors] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -13,19 +19,13 @@ const Authors = () => {
 
   useEffect(() => {
     fetchAuthors();
-  }, [page, sortBy, searchQuery]);
+  }, [page, sortBy]);
 
   const fetchAuthors = async () => {
     setLoading(true);
     try {
-      const params = {
-        page,
-        limit: 20,
-        sort: sortBy,
-      };
-
+      const params = { page, limit: 20, sort: sortBy };
       if (searchQuery) params.search = searchQuery;
-
       const response = await axios.get('/api/authors', { params });
       setAuthors(response.data.data || []);
       setPagination(response.data.pagination);
@@ -44,126 +44,127 @@ const Authors = () => {
   };
 
   return (
-    <div className="min-h-screen bg-gray-50">
-      <div className="bg-white border-b">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-          <h1 className="text-4xl font-bold text-gray-900 mb-6">Authors</h1>
+    <div className="min-h-screen" style={{ background: 'var(--bg-primary)' }}>
 
-          {/* Search and Sort */}
-          <form onSubmit={handleSearch} className="mb-6">
-            <div className="flex gap-4">
-              <input
-                type="text"
-                placeholder="Search authors by name, affiliation, or research interests..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="flex-1 px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-              />
-              <button
-                type="submit"
-                className="bg-blue-600 hover:bg-blue-700 text-white px-6 py-2 rounded-lg font-medium"
-              >
-                Search
-              </button>
+      {/* Page Header */}
+      <div style={{ background: 'white', borderBottom: '1px solid var(--border-primary)', padding: '1.5rem 0' }}>
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="flex items-center justify-between mb-5">
+            <div>
+              <h1 style={{ fontFamily: 'Outfit, sans-serif', fontSize: '1.75rem', fontWeight: 800, color: 'var(--text-primary)', margin: 0 }}>
+                👤 Authors &amp; Researchers
+              </h1>
+              <p style={{ color: 'var(--text-muted)', fontSize: '0.875rem', marginTop: '4px' }}>
+                Discover scholars contributing to our knowledge base
+              </p>
             </div>
-          </form>
-
-          <div className="flex items-center gap-4">
-            <label className="text-sm font-medium text-gray-700">Sort by:</label>
-            <select
-              value={sortBy}
-              onChange={(e) => {
-                setSortBy(e.target.value);
-                setPage(1);
-              }}
-              className="px-3 py-1 border border-gray-300 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-            >
-              <option value="citationCount">Most Citations</option>
-              <option value="hIndex">Highest h-index</option>
-              <option value="name">Name (A-Z)</option>
-            </select>
-
             {pagination && (
-              <div className="ml-auto text-sm text-gray-600">
-                Showing {((page - 1) * 20) + 1} - {Math.min(page * 20, pagination.total)} of {pagination.total} authors
-              </div>
+              <span className="badge" style={{ fontSize: '0.85rem' }}>
+                {pagination.total || 0} Researchers
+              </span>
             )}
           </div>
+
+          {/* Search + Sort Row */}
+          <form onSubmit={handleSearch}>
+            <div className="flex gap-3 flex-wrap">
+              <div className="flex-1" style={{ minWidth: '220px', position: 'relative' }}>
+                <svg className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"
+                  style={{ color: 'var(--text-dim)', pointerEvents: 'none' }}>
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+                </svg>
+                <input
+                  type="text"
+                  placeholder="Search by name, affiliation, or research interests..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="input-field"
+                  style={{ paddingLeft: '2.25rem', width: '100%' }}
+                />
+              </div>
+              <select
+                value={sortBy}
+                onChange={(e) => { setSortBy(e.target.value); setPage(1); }}
+                className="input-field"
+                style={{ width: 'auto', minWidth: '160px' }}>
+                {SORT_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+              </select>
+              <button type="submit" className="btn-primary">Search</button>
+            </div>
+          </form>
         </div>
       </div>
 
+      {/* Main Content */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         {loading ? (
-          <div className="flex justify-center py-12">
-            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
+          <div className="flex justify-center py-20">
+            <div className="spinner" style={{ width: '48px', height: '48px' }}></div>
           </div>
         ) : authors.length > 0 ? (
           <>
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {authors.map((author) => (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+              {authors.map((author, idx) => (
                 <Link
                   key={author._id}
                   to={`/authors/${author._id}`}
-                  className="bg-white rounded-lg shadow-md hover:shadow-xl transition-shadow p-6"
+                  className={`lib-card animate-scale-in stagger-${Math.min(idx % 6 + 1, 6)}`}
+                  style={{ display: 'block', padding: '1.5rem', textDecoration: 'none' }}
                 >
-                  <div className="flex items-start space-x-4">
-                    <div className="flex-shrink-0">
-                      <div className="w-20 h-20 bg-blue-100 rounded-full flex items-center justify-center">
-                        <span className="text-3xl font-bold text-blue-600">
-                          {author.name.charAt(0).toUpperCase()}
-                        </span>
-                      </div>
+                  <div className="flex items-start gap-4">
+                    {/* Avatar */}
+                    <div className="flex-shrink-0 w-16 h-16 rounded-full flex items-center justify-center text-white text-2xl font-bold"
+                      style={{ background: 'linear-gradient(135deg, #1565c0, #0288d1)' }}>
+                      {author.name.charAt(0).toUpperCase()}
                     </div>
-                    <div className="flex-1 min-w-0">
-                      <h3 className="text-xl font-semibold text-gray-900 mb-1">
+
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <h3 style={{ fontFamily: 'Outfit, sans-serif', fontWeight: 700, fontSize: '1rem', color: 'var(--text-primary)', marginBottom: '2px' }}>
                         {author.name}
                       </h3>
                       {author.affiliation && (
-                        <p className="text-sm text-gray-600 mb-3 truncate">
-                          {author.affiliation}
+                        <p className="truncate" style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginBottom: '8px' }}>
+                          🏛 {author.affiliation}
                         </p>
                       )}
-                      <div className="flex items-center gap-6 mb-3">
-                        <div>
-                          <div className="text-2xl font-bold text-gray-900">
-                            {author.citationCount || 0}
+
+                      {/* Stats */}
+                      <div className="flex gap-4 mb-3">
+                        {[
+                          { label: 'Citations', value: author.citationCount || 0 },
+                          { label: 'h-index', value: author.hIndex || 0 },
+                          { label: 'Papers', value: author.publications?.length || 0 },
+                        ].map(({ label, value }) => (
+                          <div key={label} className="text-center">
+                            <div style={{ fontSize: '1.1rem', fontWeight: 800, color: 'var(--accent-primary)', lineHeight: 1 }}>
+                              {value}
+                            </div>
+                            <div style={{ fontSize: '0.65rem', color: 'var(--text-dim)', marginTop: '2px' }}>{label}</div>
                           </div>
-                          <div className="text-xs text-gray-500">Citations</div>
-                        </div>
-                        <div>
-                          <div className="text-2xl font-bold text-gray-900">
-                            {author.hIndex || 0}
-                          </div>
-                          <div className="text-xs text-gray-500">h-index</div>
-                        </div>
-                        <div>
-                          <div className="text-2xl font-bold text-gray-900">
-                            {author.publications?.length || 0}
-                          </div>
-                          <div className="text-xs text-gray-500">Publications</div>
-                        </div>
+                        ))}
                       </div>
+
+                      {/* Research Interests */}
                       {author.researchInterests?.length > 0 && (
-                        <div className="mt-3">
-                          <p className="text-xs text-gray-500 mb-2 font-medium">Research Interests:</p>
-                          <div className="flex flex-wrap gap-1">
-                            {author.researchInterests.slice(0, 3).map((interest, idx) => (
-                              <span
-                                key={idx}
-                                className="px-2 py-1 text-xs bg-blue-50 text-blue-700 rounded"
-                              >
-                                {interest}
-                              </span>
-                            ))}
-                            {author.researchInterests.length > 3 && (
-                              <span className="px-2 py-1 text-xs text-gray-500">
-                                +{author.researchInterests.length - 3} more
-                              </span>
-                            )}
-                          </div>
+                        <div className="flex flex-wrap gap-1">
+                          {author.researchInterests.slice(0, 3).map((interest, i) => (
+                            <span key={i} className="tag-pill">{interest}</span>
+                          ))}
+                          {author.researchInterests.length > 3 && (
+                            <span style={{ fontSize: '0.72rem', color: 'var(--text-dim)', alignSelf: 'center' }}>
+                              +{author.researchInterests.length - 3}
+                            </span>
+                          )}
                         </div>
                       )}
                     </div>
+                  </div>
+
+                  {/* View Profile footer */}
+                  <div className="flex justify-end mt-3 pt-3" style={{ borderTop: '1px solid var(--border-light)' }}>
+                    <span style={{ fontSize: '0.8rem', color: 'var(--accent-primary)', fontWeight: 600 }}>
+                      View Profile →
+                    </span>
                   </div>
                 </Link>
               ))}
@@ -171,32 +172,53 @@ const Authors = () => {
 
             {/* Pagination */}
             {pagination && pagination.pages > 1 && (
-              <div className="flex justify-center items-center gap-2 mt-8">
+              <div className="flex justify-center items-center gap-2 mt-10">
                 <button
-                  onClick={() => setPage(Math.max(1, page - 1))}
+                  onClick={() => setPage(p => Math.max(1, p - 1))}
                   disabled={page === 1}
-                  className="px-4 py-2 border border-gray-300 rounded-md disabled:opacity-50 disabled:cursor-not-allowed hover:bg-gray-50"
-                >
-                  Previous
+                  className="btn-secondary"
+                  style={{ padding: '0.5rem 1.25rem', opacity: page === 1 ? 0.5 : 1 }}>
+                  ← Prev
                 </button>
-                <span className="px-4 py-2 text-sm text-gray-600">
-                  Page {page} of {pagination.pages}
-                </span>
+                <div className="flex gap-1">
+                  {Array.from({ length: Math.min(pagination.pages, 5) }, (_, i) => {
+                    const p = i + 1;
+                    return (
+                      <button key={p} onClick={() => setPage(p)}
+                        style={{
+                          width: '36px', height: '36px', borderRadius: '8px', fontSize: '0.875rem', fontWeight: 600,
+                          background: page === p ? 'var(--accent-primary)' : 'transparent',
+                          color: page === p ? 'white' : 'var(--text-muted)',
+                          border: `1px solid ${page === p ? 'var(--accent-primary)' : 'var(--border-primary)'}`,
+                          cursor: 'pointer', transition: 'all 0.2s',
+                        }}>
+                        {p}
+                      </button>
+                    );
+                  })}
+                </div>
                 <button
-                  onClick={() => setPage(Math.min(pagination.pages, page + 1))}
+                  onClick={() => setPage(p => Math.min(pagination.pages, p + 1))}
                   disabled={page === pagination.pages}
-                  className="px-4 py-2 border border-gray-300 rounded-md disabled:opacity-50 disabled:cursor-not-allowed hover:bg-gray-50"
-                >
-                  Next
+                  className="btn-secondary"
+                  style={{ padding: '0.5rem 1.25rem', opacity: page === pagination.pages ? 0.5 : 1 }}>
+                  Next →
                 </button>
               </div>
             )}
           </>
         ) : (
-          <div className="bg-white rounded-lg shadow-md p-12 text-center">
-            <p className="text-gray-600 text-lg">
-              No authors found. {searchQuery && 'Try a different search query.'}
+          <div className="lib-card text-center" style={{ padding: '4rem 2rem' }}>
+            <div className="text-6xl mb-4">👤</div>
+            <p style={{ color: 'var(--text-muted)', fontSize: '1.1rem', fontWeight: 600, marginBottom: '8px' }}>
+              No authors found.
             </p>
+            <p style={{ color: 'var(--text-dim)', fontSize: '0.875rem' }}>
+              {searchQuery ? 'Try a different search query.' : 'Be the first to apply as an Author!'}
+            </p>
+            <Link to="/apply-author" className="btn-primary" style={{ marginTop: '1.5rem', display: 'inline-flex' }}>
+              Apply as Author →
+            </Link>
           </div>
         )}
       </div>
@@ -205,4 +227,3 @@ const Authors = () => {
 };
 
 export default Authors;
-

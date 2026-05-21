@@ -43,6 +43,22 @@ const documentSchema = new mongoose.Schema({
   summary: {
     type: String,
   },
+  abstract: {
+    type: String,
+    trim: true,
+  },
+  keywords: [{
+    type: String,
+    trim: true,
+  }],
+  coverImage: {
+    type: String, // URL/path to cover image
+  },
+  documentType: {
+    type: String,
+    enum: ['article', 'book', 'research_paper', 'magazine', 'thesis', 'report'],
+    default: 'article',
+  },
   embeddingId: {
     type: String, // Reference to vector DB
   },

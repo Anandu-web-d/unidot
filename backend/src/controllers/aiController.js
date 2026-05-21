@@ -6,7 +6,7 @@ const Document = require('../models/Document');
 // @access  Private
 exports.chat = async (req, res) => {
   try {
-    const { message, context } = req.body;
+    const { message, context, documentId } = req.body;
 
     if (!message) {
       return res.status(400).json({
@@ -21,6 +21,7 @@ exports.chat = async (req, res) => {
       const response = await axios.post(`${aiServiceUrl}/api/ai/chat`, {
         message,
         context,
+        documentId,
         userId: req.user.id,
         userRole: req.user.role,
       });
@@ -30,16 +31,42 @@ exports.chat = async (req, res) => {
         data: response.data,
       });
     } catch (aiError) {
+      console.error('AI Service Error:', aiError.response?.data || aiError.message);
       res.status(500).json({
         success: false,
         message: 'AI service unavailable',
-        error: aiError.message,
+        error: aiError.response?.data?.detail || aiError.message,
       });
     }
   } catch (error) {
     res.status(500).json({
       success: false,
       message: error.message,
+    });
+  }
+};
+
+// @desc    Get chat history
+// @route   GET /api/ai/history
+// @access  Private
+exports.getChatHistory = async (req, res) => {
+  try {
+    const mongoose = require('mongoose');
+    const history = await mongoose.connection.db.collection('chat_history')
+      .find({ userId: req.user.id.toString() })
+      .sort({ timestamp: -1 })
+      .limit(50)
+      .toArray();
+
+    res.status(200).json({
+      success: true,
+      data: history.reverse(),
+    });
+  } catch (error) {
+    res.status(500).json({
+      success: false,
+      message: 'Failed to fetch chat history',
+      error: error.message,
     });
   }
 };

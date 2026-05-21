@@ -19,7 +19,9 @@ import AuthorDetail from './pages/AuthorDetail';
 import AdminApproval from './pages/AdminApproval';
 import ResearcherVerification from './pages/ResearcherVerification';
 import AdminVerificationPanel from './pages/AdminVerificationPanel';
+import ApplyAuthor from './pages/ApplyAuthor';
 import Navbar from './components/Navbar';
+
 
 function App() {
   return (
@@ -33,9 +35,11 @@ function App() {
             <Route path="/articles/:id" element={<ArticleDetail />} />
             <Route path="/authors" element={<Authors />} />
             <Route path="/authors/:id" element={<AuthorDetail />} />
+            <Route path="/apply-author" element={<ApplyAuthor />} />
             <Route path="/login" element={<Login />} />
             <Route path="/register" element={<Register />} />
             <Route path="/verify-email" element={<VerifyEmail />} />
+
             <Route
               path="/dashboard"
               element={

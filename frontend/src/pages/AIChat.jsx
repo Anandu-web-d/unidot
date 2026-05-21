@@ -44,17 +44,27 @@ const AIChat = () => {
       // For now, we'll simulate a response if the service isn't reachable directly from frontend demo
       // const response = await axios.post('http://localhost:8000/api/ai/chat', { message: input });
 
-      // Simulating API call for UI demonstration
-      setTimeout(() => {
-        const aiResponse = {
-          id: messages.length + 2,
-          role: 'assistant',
-          content: `I've analyzed your query about "${userMessage.content}". Based on the documents in our library, I recommend looking into semantic vector spaces. Would you like me to find specific papers on this topic?`,
-          timestamp: new Date().toISOString()
-        };
-        setMessages(prev => [...prev, aiResponse]);
-        setLoading(false);
-      }, 1500);
+      // Construct context from previous messages
+      const conversationContext = messages
+        .map(m => `${m.role === 'user' ? 'User' : 'Assistant'}: ${m.content}`)
+        .join('\n');
+
+      const response = await axios.post('/api/ai/chat', {
+        message: input,
+        context: conversationContext
+      });
+
+      const aiResponseContent = response.data.data.response || response.data.data.message;
+
+      const aiResponse = {
+        id: messages.length + 2,
+        role: 'assistant',
+        content: aiResponseContent,
+        timestamp: new Date().toISOString()
+      };
+
+      setMessages(prev => [...prev, aiResponse]);
+      setLoading(false);
 
     } catch (error) {
       console.error('Chat error:', error);
@@ -104,8 +114,8 @@ const AIChat = () => {
             >
               <div
                 className={`max-w-[80%] rounded-2xl p-4 sm:p-6 relative shadow-md ${msg.role === 'user'
-                    ? 'bg-bg-hover text-text-primary border border-border-secondary'
-                    : 'bg-bg-card text-text-primary border border-border-primary'
+                  ? 'bg-bg-hover text-text-primary border border-border-secondary'
+                  : 'bg-bg-card text-text-primary border border-border-primary'
                   }`}
               >
                 {/* Role Label */}

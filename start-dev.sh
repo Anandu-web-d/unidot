@@ -45,7 +45,7 @@ if [ ! -d "venv" ]; then
 fi
 
 source venv/bin/activate
-pip install -r requirements.txt > /dev/null 2>&1
+pip install -r requirements.txt
 python app.py &
 AI_PID=$!
 cd ..

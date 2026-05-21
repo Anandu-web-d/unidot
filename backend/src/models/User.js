@@ -113,6 +113,26 @@ const userSchema = new mongoose.Schema({
       default: Date.now,
     },
   }],
+  viewHistory: [{
+    documentId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Document',
+    },
+    timestamp: {
+      type: Date,
+      default: Date.now,
+    },
+  }],
+  downloadHistory: [{
+    documentId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Document',
+    },
+    timestamp: {
+      type: Date,
+      default: Date.now,
+    },
+  }],
 
   // Preferences
   preferences: {

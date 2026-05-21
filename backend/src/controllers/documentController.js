@@ -9,43 +9,54 @@ const path = require('path');
 // @access  Private (Admin only)
 exports.uploadDocument = async (req, res) => {
   try {
-    if (!req.file) {
+    // Support both single file (req.file) and multi-field (req.files)
+    const pdfFile = req.file || (req.files && req.files['file'] && req.files['file'][0]);
+    const coverFile = req.files && req.files['coverImage'] && req.files['coverImage'][0];
+
+    if (!pdfFile) {
       return res.status(400).json({
         success: false,
-        message: 'Please upload a file',
+        message: 'Please upload a PDF file',
       });
     }
 
-    const { title, description, author, category, tags, publisher, publicationDate, doi, isbn } = req.body;
+    const {
+      title, description, author, category, tags, publisher,
+      publicationDate, doi, isbn, documentType, abstract, keywords,
+    } = req.body;
 
     // Determine status based on user role
     let status = 'pending';
     let approvalStatus = 'pending';
     
     if (req.user.role === 'admin') {
-      // Admins can publish directly
       status = 'published';
       approvalStatus = 'approved';
     } else if (req.user.role === 'researcher') {
-      // Researchers need approval
       status = 'pending_approval';
       approvalStatus = 'pending';
     } else {
-      // Students need approval
       status = 'pending_approval';
       approvalStatus = 'pending';
     }
 
+    // Build cover image URL if uploaded
+    const coverImageUrl = coverFile ? `/uploads/covers/${coverFile.filename}` : undefined;
+
     // Create document record
     const document = await Document.create({
-      title: title || req.file.originalname,
+      title: title || pdfFile.originalname,
       description,
+      abstract: abstract || undefined,
       author,
       category,
       tags: tags ? tags.split(',').map(tag => tag.trim()) : [],
-      fileUrl: `/uploads/${req.file.filename}`,
-      fileName: req.file.originalname,
-      fileSize: req.file.size,
+      keywords: keywords ? keywords.split(',').map(k => k.trim()) : [],
+      documentType: documentType || 'article',
+      coverImage: coverImageUrl,
+      fileUrl: `/uploads/${pdfFile.filename}`,
+      fileName: pdfFile.originalname,
+      fileSize: pdfFile.size,
       uploadedBy: req.user.id,
       status,
       approvalStatus,
@@ -60,24 +71,33 @@ exports.uploadDocument = async (req, res) => {
     // Send to AI service for processing
     try {
       const aiServiceUrl = process.env.AI_SERVICE_URL || 'http://localhost:8000';
-      const filePath = req.file.path;
+      const filePath = pdfFile.path;
       
-      // Read file and send to AI service
       const FormData = require('form-data');
       const formData = new FormData();
       formData.append('file', fs.createReadStream(filePath), {
-        filename: req.file.originalname,
+        filename: pdfFile.originalname,
         contentType: 'application/pdf',
       });
       formData.append('documentId', document._id.toString());
 
-      await axios.post(`${aiServiceUrl}/api/ai/process-document`, formData, {
+      const response = await axios.post(`${aiServiceUrl}/api/ai/process-document`, formData, {
         headers: {
           ...formData.getHeaders(),
         },
+        timeout: 60000, // Increased timeout for deep AI extraction
       });
 
-      document.status = 'processed';
+      if (response.data && response.data.metadata) {
+        const meta = response.data.metadata;
+        if (meta.title) document.title = meta.title;
+        if (meta.abstract) document.abstract = meta.abstract;
+        if (meta.introduction) document.summary = meta.introduction;
+        if (meta.keywords) document.keywords = meta.keywords;
+        if (meta.category) document.category = meta.category;
+      }
+
+      document.status = status === 'published' ? 'published' : 'processed';
       await document.save();
     } catch (aiError) {
       console.error('AI processing error:', aiError.message);
@@ -87,6 +107,9 @@ exports.uploadDocument = async (req, res) => {
     res.status(201).json({
       success: true,
       data: document,
+      message: req.user.role === 'admin'
+        ? 'Document uploaded and published successfully!'
+        : 'Document uploaded and submitted for review.',
     });
   } catch (error) {
     res.status(500).json({
@@ -166,6 +189,22 @@ exports.getDocument = async (req, res) => {
     // Increment view count
     document.viewCount += 1;
     await document.save();
+
+    // Track user view history if authenticated
+    if (req.user && req.user.id) {
+      try {
+        await User.findByIdAndUpdate(req.user.id, {
+          $push: {
+            viewHistory: {
+              documentId: document._id,
+              timestamp: new Date(),
+            },
+          },
+        });
+      } catch (historyError) {
+        console.error('Error saving view history:', historyError);
+      }
+    }
 
     res.status(200).json({
       success: true,
@@ -390,6 +429,104 @@ exports.rejectDocument = async (req, res) => {
       success: false,
       message: error.message,
     });
+  }
+};
+
+// @desc    Get trending documents (by views)
+// @route   GET /api/documents/trending
+// @access  Public
+exports.getTrendingDocuments = async (req, res) => {
+  try {
+    const { limit = 10, category } = req.query;
+    const query = { status: 'published' };
+    if (category) query.category = category;
+
+    const documents = await Document.find(query)
+      .sort({ viewCount: -1, downloadCount: -1 })
+      .limit(parseInt(limit))
+      .populate('uploadedBy', 'name email');
+
+    res.status(200).json({ success: true, data: documents });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+// @desc    Get books / research papers
+// @route   GET /api/documents/books
+// @access  Public
+exports.getBooks = async (req, res) => {
+  try {
+    const { limit = 12, page = 1, category, sort = 'recent' } = req.query;
+    const query = { status: 'published' };
+    if (category) query.category = category;
+
+    let sortOptions = { createdAt: -1 };
+    if (sort === 'views') sortOptions = { viewCount: -1 };
+    else if (sort === 'downloads') sortOptions = { downloadCount: -1 };
+
+    const documents = await Document.find(query)
+      .sort(sortOptions)
+      .limit(parseInt(limit))
+      .skip((parseInt(page) - 1) * parseInt(limit))
+      .populate('uploadedBy', 'name email');
+
+    const total = await Document.countDocuments(query);
+
+    res.status(200).json({
+      success: true,
+      data: documents,
+      pagination: { page: parseInt(page), limit: parseInt(limit), total, pages: Math.ceil(total / parseInt(limit)) },
+    });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+// @desc    Increment download count and return file info
+// @route   POST /api/documents/:id/download
+// @access  Private
+exports.downloadDocument = async (req, res) => {
+  try {
+    const document = await Document.findById(req.params.id);
+
+    if (!document) {
+      return res.status(404).json({ success: false, message: 'Document not found' });
+    }
+
+    document.downloadCount = (document.downloadCount || 0) + 1;
+    await document.save();
+
+    // Track user download history if authenticated
+    if (req.user && req.user.id) {
+      try {
+        await User.findByIdAndUpdate(req.user.id, {
+          $push: {
+            downloadHistory: {
+              documentId: document._id,
+              timestamp: new Date(),
+            },
+          },
+        });
+      } catch (historyError) {
+        console.error('Error saving download history:', historyError);
+      }
+    }
+
+    const filePath = path.join(__dirname, '../../', document.fileUrl);
+    
+    if (!fs.existsSync(filePath)) {
+      return res.status(404).json({ success: false, message: 'File not found on server' });
+    }
+
+    res.download(filePath, document.fileName || `document-${document._id}.pdf`, (err) => {
+      if (err) {
+        console.error('Download error:', err);
+        // If download fails after headers were sent, we can't do much
+      }
+    });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
   }
 };
 
